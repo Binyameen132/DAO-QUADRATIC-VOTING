@@ -22,12 +22,13 @@ export function generateMerkleProof(tree, leafIndex) {
     const level = tree.levels[levelIdx];
     const isRightNode = idx % 2 === 1;
     const siblingIdx = isRightNode ? idx - 1 : idx + 1;
-    const siblingHash = siblingIdx < level.length ? level[siblingIdx] : level[idx];
 
-    proof.push({
-      hash: siblingHash,
-      position: isRightNode ? 'left' : 'right',
-    });
+    if (siblingIdx < level.length) {
+      proof.push({
+        hash: level[siblingIdx],
+        position: isRightNode ? 'left' : 'right',
+      });
+    }
 
     idx = Math.floor(idx / 2);
   }

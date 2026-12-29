@@ -5,6 +5,7 @@ import { Badge, Button, Card, EmptyState, Skeleton } from '../components/common/
 import { Icons } from '../components/common/Icons';
 import { proposalService } from '../services/proposalService';
 import { votingService } from '../services/votingService';
+import { FenwickTree } from '../algorithms/fenwickTree';
 
 export default function Results() {
   const [proposals, setProposals] = useState([]);
@@ -51,7 +52,11 @@ export default function Results() {
   }, [selectedId]);
 
   const options = results?.options || [];
-  const totalVotes = options.reduce((sum, o) => sum + o.votes, 0);
+  const bit = new FenwickTree(options.length);
+  if (options.length > 0) {
+    bit.build(options.map((o) => o.votes));
+  }
+  const totalVotes = bit.getTotal();
   const totalCredits = options.reduce((sum, o) => sum + o.credits, 0);
   const maxVotes = Math.max(1, ...options.map((o) => o.votes));
   const winningOption = [...options].sort((a, b) => b.votes - a.votes)[0];

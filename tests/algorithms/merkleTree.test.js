@@ -35,3 +35,12 @@ test('MerkleTree root changes when a record is modified', async () => {
   const t2 = await MerkleTree.fromRecords(r2);
   assert.notEqual(t1.getRoot(), t2.getRoot());
 });
+
+test('MerkleTree [A,B,C] and [A,B,C,C] produce different roots (no duplicate-leaf collision)', async () => {
+  const a = makeRecord(1);
+  const b = makeRecord(2);
+  const c = makeRecord(3);
+  const t3 = await MerkleTree.fromRecords([a, b, c]);
+  const t4 = await MerkleTree.fromRecords([a, b, c, c]);
+  assert.notEqual(t3.getRoot(), t4.getRoot());
+});

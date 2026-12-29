@@ -15,6 +15,7 @@ import VoteHistory from './pages/VoteHistory';
 import AuditCenter from './pages/AuditCenter';
 import DSAExplorer from './pages/DSAExplorer';
 import Settings from './pages/Settings';
+import AdminVoters from './pages/AdminVoters';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import NotFound from './pages/NotFound';
@@ -39,6 +40,7 @@ export default function App() {
             <Route path="/audit" element={<ProtectedRoute><AuditCenter /></ProtectedRoute>} />
             <Route path="/dsa-explorer" element={<ProtectedRoute><DSAExplorer /></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+            <Route path="/admin/voters" element={<ProtectedRoute><AdminVoters /></ProtectedRoute>} />
 
             <Route path="*" element={<NotFound />} />
           </Routes>

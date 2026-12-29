@@ -52,10 +52,13 @@ export class MerkleTree {
     while (currentLevel.length > 1) {
       const nextLevel = [];
       for (let i = 0; i < currentLevel.length; i += 2) {
-        const left = currentLevel[i];
-        const right = i + 1 < currentLevel.length ? currentLevel[i + 1] : currentLevel[i];
-        const parent = await hashInternalNode(left, right);
-        nextLevel.push(parent);
+        if (i + 1 < currentLevel.length) {
+          const parent = await hashInternalNode(currentLevel[i], currentLevel[i + 1]);
+          nextLevel.push(parent);
+        } else {
+          // sha256-merkle-v2: promote unpaired node unchanged (prevents [A,B,C] == [A,B,C,C] collision)
+          nextLevel.push(currentLevel[i]);
+        }
       }
       this.levels.push(nextLevel);
       currentLevel = nextLevel;
