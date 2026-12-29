@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { NavLink, Link, useLocation } from 'react-router-dom';
+import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
 import { DaoVoteLogo, Icons } from '../components/common/Icons';
+import { ConfirmDialog } from '../components/common/UI';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
 const NAV_ITEMS = [
@@ -15,10 +17,34 @@ const NAV_ITEMS = [
   { to: '/settings', label: 'Settings', icon: Icons.Settings },
 ];
 
+function getInitials(name, email) {
+  const source = (name || email || 'U').trim();
+  const parts = source.split(/\s+/);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return source.slice(0, 2).toUpperCase();
+}
+
 export default function DashboardLayout({ title, breadcrumbs = [], children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const { user, profile, signOut } = useAuth();
   const { addToast } = useToast();
   const location = useLocation();
+  const navigate = useNavigate();
+
+  const displayName = profile?.full_name || user?.email || 'Voter';
+  const initials = getInitials(profile?.full_name, user?.email);
+
+  const handleLogout = async () => {
+    setLogoutConfirmOpen(false);
+    try {
+      await signOut();
+      addToast('Signed out successfully.', 'success');
+      navigate('/login', { replace: true });
+    } catch {
+      addToast('Failed to sign out.', 'danger');
+    }
+  };
 
   return (
     <div className="app-shell">
@@ -97,10 +123,10 @@ export default function DashboardLayout({ title, breadcrumbs = [], children }) {
 
         <div className="sidebar-footer">
           <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
-            Stage 1: UI Foundation
+            Stage 2: Supabase Connected
           </div>
           <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', marginTop: '2px' }}>
-            Sample Data Mode
+            {profile?.role === 'admin' ? 'Admin Role' : 'Voter Role'}
           </div>
         </div>
       </aside>
@@ -143,19 +169,54 @@ export default function DashboardLayout({ title, breadcrumbs = [], children }) {
               className="btn btn-ghost"
               style={{ padding: '0 10px' }}
               aria-label="Notifications"
-              onClick={() =>
-                addToast('No new governance notifications. Sample mode active.', 'info')
-              }
+              onClick={() => addToast('No new governance notifications.', 'info')}
             >
               <Icons.Bell />
             </button>
+
             <Link
-              to="/login"
-              className="btn btn-secondary btn-sm"
-              title="Authentication will be connected in Prompt 2"
+              to="/settings"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '4px 10px',
+                borderRadius: 'var(--radius-control)',
+                backgroundColor: 'var(--bg-raised)',
+                border: '1px solid var(--border-color)',
+                color: 'var(--text-primary)',
+                fontSize: 'var(--text-sm)',
+              }}
+              title="Account Settings"
             >
-              Sign In
+              <span
+                style={{
+                  width: '26px',
+                  height: '26px',
+                  borderRadius: '9999px',
+                  backgroundColor: 'var(--accent-blue-fill)',
+                  color: '#fff',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                }}
+              >
+                {initials}
+              </span>
+              <span style={{ maxWidth: '140px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {displayName}
+              </span>
             </Link>
+
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setLogoutConfirmOpen(true)}
+            >
+              Logout
+            </button>
           </div>
         </header>
 
@@ -163,6 +224,16 @@ export default function DashboardLayout({ title, breadcrumbs = [], children }) {
           {children}
         </main>
       </div>
+
+      <ConfirmDialog
+        isOpen={logoutConfirmOpen}
+        onClose={() => setLogoutConfirmOpen(false)}
+        onConfirm={handleLogout}
+        title="Confirm Logout"
+        message="Are you sure you want to sign out of your DAO VOTE session?"
+        confirmLabel="Sign Out"
+        variant="danger"
+      />
     </div>
   );
 }

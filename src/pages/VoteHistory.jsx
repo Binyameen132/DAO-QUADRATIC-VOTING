@@ -1,25 +1,34 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import DashboardLayout from '../layouts/DashboardLayout';
-import { Badge, Card, EmptyState, HashDisplay } from '../components/common/UI';
+import { Badge, Button, Card, EmptyState, Skeleton } from '../components/common/UI';
 import { Icons } from '../components/common/Icons';
-import { SAMPLE_VOTE_HISTORY } from '../data/mockData';
+import { useAuth } from '../context/AuthContext';
+import { votingService } from '../services/votingService';
 
 export default function VoteHistory() {
-  const [search, setSearch] = useState('');
-  const [sortOrder, setSortOrder] = useState('newest');
+  const { user } = useAuth();
+  const [records, setRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const rows = useMemo(() => {
-    return SAMPLE_VOTE_HISTORY.filter(
-      (r) =>
-        r.id.toLowerCase().includes(search.toLowerCase()) ||
-        r.proposalTitle.toLowerCase().includes(search.toLowerCase()) ||
-        r.option.toLowerCase().includes(search.toLowerCase())
-    ).sort((a, b) =>
-      sortOrder === 'newest'
-        ? b.submittedAt.localeCompare(a.submittedAt)
-        : a.submittedAt.localeCompare(b.submittedAt)
-    );
-  }, [search, sortOrder]);
+  const loadHistory = useCallback(async () => {
+    if (!user?.id) return;
+    setLoading(true);
+    setError('');
+    try {
+      const data = await votingService.getMyVoteHistory(user.id);
+      setRecords(data);
+    } catch {
+      setError('Unable to load your vote history.');
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    loadHistory();
+  }, [loadHistory]);
 
   return (
     <DashboardLayout
@@ -27,62 +36,44 @@ export default function VoteHistory() {
       breadcrumbs={[{ label: 'DAO VOTE', to: '/dashboard' }, { label: 'Vote History' }]}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
-        <Card>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-3)', justifyContent: 'space-between' }}>
-            <input
-              type="search"
-              className="form-input"
-              style={{ maxWidth: '320px' }}
-              placeholder="Search by vote ID, proposal, or option..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              aria-label="Search vote history"
-            />
-            <select
-              className="form-select"
-              style={{ maxWidth: '180px' }}
-              value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value)}
-              aria-label="Sort vote history"
-            >
-              <option value="newest">Sort: Newest First</option>
-              <option value="oldest">Sort: Oldest First</option>
-            </select>
-          </div>
-        </Card>
-
-        {rows.length === 0 ? (
+        {error ? (
+          <Card>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ color: 'var(--color-danger)', fontSize: 'var(--text-sm)' }}>{error}</span>
+              <Button variant="secondary" size="sm" onClick={loadHistory}>Try again</Button>
+            </div>
+          </Card>
+        ) : loading ? (
+          <Skeleton height="200px" />
+        ) : records.length === 0 ? (
           <EmptyState
             icon={<Icons.History width={32} height={32} />}
-            title="No vote records found"
-            description="No sample vote records match your search."
+            title="No votes submitted yet"
+            description="Your officially submitted quadratic ballots will appear here once vote submission is enabled in Prompt 4."
+            action={<Link to="/proposals" className="btn btn-secondary">Browse Proposals</Link>}
           />
         ) : (
           <div className="table-wrapper">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Vote ID</th>
                   <th>Proposal</th>
-                  <th>Selected Option</th>
+                  <th>Option</th>
                   <th>Votes</th>
-                  <th>Cost</th>
+                  <th>Credit Cost</th>
                   <th>Date</th>
-                  <th>Hash</th>
                   <th>Status</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
+                {records.map((row) => (
                   <tr key={row.id}>
-                    <td data-label="Vote ID" className="mono">{row.id}</td>
-                    <td data-label="Proposal">{row.proposalId}</td>
-                    <td data-label="Option">{row.option}</td>
-                    <td data-label="Votes" className="tabular">{row.votes}</td>
-                    <td data-label="Cost" className="tabular">{row.creditCost}</td>
-                    <td data-label="Date" className="tabular">{row.submittedAt}</td>
-                    <td data-label="Hash"><HashDisplay hash={row.sampleHash} /></td>
-                    <td data-label="Status"><Badge variant="neutral">{row.status}</Badge></td>
+                    <td data-label="Proposal">{row.proposals?.title || row.proposal_id}</td>
+                    <td data-label="Option">{row.proposal_options?.option_text || row.option_id}</td>
+                    <td data-label="Votes" className="tabular">{row.vote_count}</td>
+                    <td data-label="Cost" className="tabular">{row.credit_cost}</td>
+                    <td data-label="Date" className="tabular">{new Date(row.created_at).toLocaleString()}</td>
+                    <td data-label="Status"><Badge variant="neutral">Recorded</Badge></td>
                   </tr>
                 ))}
               </tbody>
