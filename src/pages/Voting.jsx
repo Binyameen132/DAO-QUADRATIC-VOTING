@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import DashboardLayout from '../layouts/DashboardLayout';
-import { Badge, Button, Card, EmptyState, Skeleton } from '../components/common/UI';
+import { Badge, Button, Card, ConfirmDialog, EmptyState, Skeleton } from '../components/common/UI';
 import { Icons } from '../components/common/Icons';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -25,6 +25,10 @@ export default function Voting() {
   const [allocations, setAllocations] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const [receipt, setReceipt] = useState(null);
 
   const loadVotingData = useCallback(async () => {
     if (!user?.id) return;
@@ -217,12 +221,30 @@ export default function Voting() {
                         </div>
                       )}
 
-                      <Button style={{ width: '100%', marginTop: 'var(--space-4)' }} disabled>
-                        Submit Ballot (Connected in Prompt 4)
+                      <Button
+                        style={{ width: '100%', marginTop: 'var(--space-4)' }}
+                        disabled={summary.totalVotes === 0 || !allocationCheck.valid || submitting}
+                        onClick={() => setConfirmOpen(true)}
+                      >
+                        {submitting ? 'Submitting Ballot...' : `Submit Ballot (${summary.totalVotes} votes)`}
                       </Button>
-                      <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', textAlign: 'center' }}>
-                        Secure server-side vote submission via Supabase Edge Functions will be enabled in Prompt 4.
-                      </p>
+                      {receipt && (
+                        <div
+                          style={{
+                            marginTop: 'var(--space-3)',
+                            padding: 'var(--space-3)',
+                            backgroundColor: 'var(--color-success-subtle)',
+                            border: '1px solid rgba(34, 197, 94, 0.35)',
+                            borderRadius: 'var(--radius-control)',
+                            fontSize: 'var(--text-xs)',
+                          }}
+                        >
+                          <div style={{ fontWeight: 600, color: 'var(--color-success)' }}>Ballot Confirmed</div>
+                          <div className="mono" style={{ marginTop: '4px' }}>
+                            Spent: {receipt.total_cost} · Remaining: {receipt.remaining_credits}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </Card>
                 </div>
@@ -231,6 +253,36 @@ export default function Voting() {
           </>
         )}
       </div>
+      <ConfirmDialog
+        isOpen={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        onConfirm={async () => {
+          setConfirmOpen(false);
+          setSubmitting(true);
+          try {
+            const payload = Object.entries(allocations)
+              .filter(([, v]) => v > 0)
+              .map(([option_id, vote_count]) => ({ option_id, vote_count }));
+            const res = await votingService.submitVote({
+              requestId,
+              proposalId: proposal.id,
+              allocations: payload,
+            });
+            setReceipt(res);
+            setAllocations({});
+            setRequestId(crypto.randomUUID());
+            await loadVotingData();
+            addToast('Vote submitted and recorded in PostgreSQL!', 'success');
+          } catch (err) {
+            addToast(err?.message || 'Vote submission failed.', 'danger');
+          } finally {
+            setSubmitting(false);
+          }
+        }}
+        title="Confirm Quadratic Ballot"
+        message={`You are submitting ${summary.totalVotes} votes for ${previewCost} credits (${remainingPreview} credits will remain). Votes cannot be changed after submission.`}
+        confirmLabel="Confirm & Submit"
+      />
     </DashboardLayout>
   );
 }

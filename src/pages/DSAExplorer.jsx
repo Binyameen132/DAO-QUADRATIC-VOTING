@@ -4,6 +4,7 @@ import { Badge, Button, Card, HashDisplay } from '../components/common/UI';
 import { FenwickTree } from '../algorithms/fenwickTree';
 import { MerkleTree } from '../algorithms/merkleTree';
 import { generateMerkleProof, verifyMerkleProof } from '../algorithms/merkleProof';
+import { calculateVoteCost, calculateVotingSummary } from '../algorithms/quadraticVoting';
 
 const DEMO_RECORDS = [
   { id: 'v1', proposal_id: 'prop-demo', voter_id: 'voter-1', option_id: 'opt-a', vote_count: 2, credit_cost: 4 },
@@ -12,7 +13,9 @@ const DEMO_RECORDS = [
 ];
 
 export default function DSAExplorer() {
-  const [activeTab, setActiveTab] = useState('fenwick');
+  const [activeTab, setActiveTab] = useState('quadratic');
+  const [qvAlloc, setQvAlloc] = useState({ optA: 3, optB: 2, optC: 1 });
+  const qvSummary = calculateVotingSummary(qvAlloc);
 
   // Fenwick Tree live demo state
   const [bitValues, setBitValues] = useState([2, 3, 5, 4, 1]);
@@ -69,6 +72,15 @@ export default function DSAExplorer() {
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === 'quadratic'}
+            className={`tab-btn ${activeTab === 'quadratic' ? 'active' : ''}`}
+            onClick={() => setActiveTab('quadratic')}
+          >
+            Quadratic Voting (Live)
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === 'fenwick'}
             className={`tab-btn ${activeTab === 'fenwick' ? 'active' : ''}`}
             onClick={() => setActiveTab('fenwick')}
@@ -94,6 +106,35 @@ export default function DSAExplorer() {
             Tampering Demo
           </button>
         </div>
+
+        {activeTab === 'quadratic' && (
+          <Card>
+            <div className="card-header">
+              <div>
+                <h2 className="card-title">Quadratic Voting Explorer</h2>
+                <p className="card-subtitle">Demonstration data — powered by src/algorithms/quadraticVoting.js (Cost = Votes²)</p>
+              </div>
+              <Badge variant="purple">Time: O(n) for n options</Badge>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+              {Object.entries(qvAlloc).map(([key, votes]) => (
+                <div key={key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 'var(--space-3)', backgroundColor: 'var(--bg-app)', borderRadius: 'var(--radius-control)', border: '1px solid var(--border-color)' }}>
+                  <span className="mono">{key}: {votes}² = {calculateVoteCost(votes)} credits</span>
+                  <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+                    <Button size="sm" variant="secondary" disabled={votes <= 0} onClick={() => setQvAlloc((p) => ({ ...p, [key]: p[key] - 1 }))}>−</Button>
+                    <Button size="sm" variant="secondary" disabled={votes >= 10} onClick={() => setQvAlloc((p) => ({ ...p, [key]: p[key] + 1 }))}>+</Button>
+                  </div>
+                </div>
+              ))}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'var(--space-2)' }}>
+                <span style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)' }}>
+                  Total Votes: <strong>{qvSummary.totalVotes}</strong>
+                </span>
+                <Badge variant="active">Total Cost = {qvSummary.totalCost} credits</Badge>
+              </div>
+            </div>
+          </Card>
+        )}
 
         {activeTab === 'fenwick' && (
           <Card>

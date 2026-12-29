@@ -1,10 +1,30 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import DashboardLayout from '../layouts/DashboardLayout';
-import { Badge, Button, Card, HashDisplay, Modal } from '../components/common/UI';
-import { SAMPLE_MERKLE_ROOT, SAMPLE_VOTE_HISTORY } from '../data/mockData';
+import { Badge, Button, Card, EmptyState, Skeleton } from '../components/common/UI';
+import { Icons } from '../components/common/Icons';
+import { verificationService } from '../services/verificationService';
 
 export default function AuditCenter() {
-  const [inspectedRecord, setInspectedRecord] = useState(null);
+  const [logs, setLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const loadLogs = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await verificationService.listAuditLogs();
+      setLogs(data);
+    } catch {
+      setError('Unable to load audit logs.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadLogs();
+  }, [loadLogs]);
 
   return (
     <DashboardLayout
@@ -12,96 +32,58 @@ export default function AuditCenter() {
       breadcrumbs={[{ label: 'DAO VOTE', to: '/dashboard' }, { label: 'Audit Center' }]}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
-        <div className="grid-3">
-          <Card>
-            <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>Sample Records</div>
-            <div className="tabular" style={{ fontSize: 'var(--text-2xl)', fontWeight: 700, marginTop: 'var(--space-2)' }}>
-              {SAMPLE_VOTE_HISTORY.length}
-            </div>
-          </Card>
-          <Card>
-            <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>Audit Status</div>
-            <div style={{ marginTop: 'var(--space-2)' }}>
-              <Badge variant="neutral">Not yet verified (Sample Data)</Badge>
-            </div>
-          </Card>
-          <Card>
-            <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>Sample Merkle Root</div>
-            <div style={{ marginTop: 'var(--space-2)' }}>
-              <HashDisplay hash={SAMPLE_MERKLE_ROOT} />
-            </div>
-          </Card>
-        </div>
-
         <Card>
           <div className="card-header">
             <div>
-              <h2 className="card-title">Vote Records Ledger (Sample)</h2>
-              <p className="card-subtitle">
-                Cryptographic audit evidence will be populated once Merkle Tree &amp; Edge Functions are connected.
-              </p>
+              <h2 className="card-title">Governance Audit Timeline</h2>
+              <p className="card-subtitle">Read-only event log enforced by PostgreSQL RLS</p>
             </div>
+            <Badge variant="neutral">Read-Only</Badge>
           </div>
 
-          <div className="table-wrapper">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Record ID</th>
-                  <th>Proposal</th>
-                  <th>Record Hash</th>
-                  <th>Status</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {SAMPLE_VOTE_HISTORY.map((rec) => (
-                  <tr key={rec.id}>
-                    <td data-label="Record ID" className="mono">{rec.id}</td>
-                    <td data-label="Proposal">{rec.proposalId}</td>
-                    <td data-label="Record Hash"><HashDisplay hash={rec.sampleHash} /></td>
-                    <td data-label="Status"><Badge variant="neutral">{rec.status}</Badge></td>
-                    <td data-label="Action">
-                      <Button variant="secondary" size="sm" onClick={() => setInspectedRecord(rec)}>
-                        Inspect
-                      </Button>
-                    </td>
+          {error ? (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ color: 'var(--color-danger)', fontSize: 'var(--text-sm)' }}>{error}</span>
+              <Button variant="secondary" size="sm" onClick={loadLogs}>Try again</Button>
+            </div>
+          ) : loading ? (
+            <Skeleton height="180px" />
+          ) : logs.length === 0 ? (
+            <EmptyState
+              icon={<Icons.Audit width={32} height={32} />}
+              title="No audit events yet"
+              description="Governance actions such as submitted votes will appear here automatically."
+            />
+          ) : (
+            <div className="table-wrapper">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Action</th>
+                    <th>Entity</th>
+                    <th>Metadata</th>
+                    <th>Timestamp</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {logs.map((log) => (
+                    <tr key={log.id}>
+                      <td data-label="Action"><Badge variant="purple">{log.action}</Badge></td>
+                      <td data-label="Entity" className="mono">{log.entity_type}</td>
+                      <td data-label="Metadata" className="mono" style={{ fontSize: 'var(--text-xs)' }}>
+                        {JSON.stringify(log.metadata)}
+                      </td>
+                      <td data-label="Timestamp" className="tabular">
+                        {new Date(log.created_at).toLocaleString()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </Card>
       </div>
-
-      <Modal
-        isOpen={Boolean(inspectedRecord)}
-        onClose={() => setInspectedRecord(null)}
-        title={`Inspect Record ${inspectedRecord?.id || ''}`}
-        footer={
-          <Button variant="secondary" onClick={() => setInspectedRecord(null)}>
-            Close
-          </Button>
-        }
-      >
-        {inspectedRecord && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)', fontSize: 'var(--text-sm)' }}>
-            <div><strong>Proposal:</strong> {inspectedRecord.proposalTitle}</div>
-            <div><strong>Option:</strong> {inspectedRecord.option}</div>
-            <div><strong>Votes / Cost:</strong> {inspectedRecord.votes} votes ({inspectedRecord.creditCost} credits)</div>
-            <div><strong>Submitted:</strong> {inspectedRecord.submittedAt}</div>
-            <div>
-              <strong>Sample Hash:</strong>
-              <div style={{ marginTop: '6px' }}>
-                <HashDisplay hash={inspectedRecord.sampleHash} start={14} end={10} />
-              </div>
-            </div>
-            <div>
-              <strong>Verification:</strong> <Badge variant="neutral">{inspectedRecord.status}</Badge>
-            </div>
-          </div>
-        )}
-      </Modal>
     </DashboardLayout>
   );
 }

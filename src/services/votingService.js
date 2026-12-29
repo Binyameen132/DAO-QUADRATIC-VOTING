@@ -51,4 +51,28 @@ export const votingService = {
     if (error) throw error;
     return data || [];
   },
+
+  async submitVote({ requestId, proposalId, allocations }) {
+    assertSupabase();
+    const { data, error } = await supabase.functions.invoke('submit-vote', {
+      body: {
+        request_id: requestId,
+        proposal_id: proposalId,
+        allocations,
+      },
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
+    return data;
+  },
+
+  async getProposalResults(proposalId) {
+    assertSupabase();
+    const { data, error } = await supabase.functions.invoke('get-voting-results', {
+      body: { proposal_id: proposalId },
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
+    return data;
+  },
 };

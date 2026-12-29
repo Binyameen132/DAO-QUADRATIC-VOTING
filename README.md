@@ -1,26 +1,34 @@
 # DAO VOTE — Quadratic Voting with Merkle Proofs
 
-A university Data Structures and Algorithms (DSA) semester project implementing a transparent DAO governance voting prototype.
+A university Data Structures and Algorithms (DSA) semester project implementing a transparent DAO governance voting prototype with **Quadratic Voting**, **Fenwick Trees**, **SHA-256 Merkle Trees**, and **Supabase**.
+
+## Key Features
+- **Quadratic Voting (`Cost = Votes²`):** Express preference strength while preventing single-voter dominance.
+- **Fenwick Tree (Binary Indexed Tree):** $O(\log n)$ cumulative vote-total updates and prefix/range queries.
+- **SHA-256 Merkle Trees & Proofs:** Domain-separated (`0x00` leaf, `0x01` internal) cryptographic inclusion proofs using the native Web Crypto API.
+- **Supabase Backend:** Authentication, PostgreSQL with Row Level Security (RLS), atomic `submit_quadratic_vote` RPC, and Edge Functions.
 
 ## Technology Stack
+- **Frontend:** React, JavaScript (ES6+), Vite, React Router, Plain CSS
+- **Backend:** Supabase Auth, PostgreSQL, Edge Functions (Deno/TypeScript)
+- **DSA:** Manual JavaScript implementations in `src/algorithms/`
 
-- **Frontend:** React.js (JavaScript ES6+), Vite, React Router, Plain CSS (CSS Variables)
-- **Backend & Database (Prepared):** Supabase Auth, PostgreSQL, Edge Functions
-- **Core DSA (Manual JS Implementations in Prompt 3):**
-  - Quadratic Voting Algorithm (`Cost = Votes²`)
-  - Fenwick Tree (Binary Indexed Tree)
-  - Merkle Tree & Proof Generation/Verification
-  - SHA-256 Hashing via Web Crypto API
-
-## Current Status
-
-**Prompt 1 Complete:** Project initialization, design system, reusable UI components, routing, all frontend pages with sample data, and Supabase client preparation.
-
-## Installation & Running Locally
-
+## Local Setup
 ```bash
 npm install
+cp .env.example .env
+# Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env
 npm run dev
 ```
 
-Copy `.env.example` to `.env` and add your `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` when connecting Supabase in Prompt 2.
+## Testing & Build
+```bash
+node --test tests/algorithms/*.test.js
+npm run build
+```
+
+## Documentation
+- [DSA Implementation](docs/DSA-IMPLEMENTATION.md)
+- [Secure Voting Architecture](docs/SECURE-VOTING-ARCHITECTURE.md)
+- [Project Architecture](docs/PROJECT-ARCHITECTURE.md)
+- [Instructor Demo Guide](docs/DEMO-GUIDE.md)
