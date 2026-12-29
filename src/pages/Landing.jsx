@@ -70,7 +70,7 @@ export default function Landing() {
                 O(1) cost calc
               </span>
             </div>
-            <svg viewBox="0 0 360 200" width="100%" height="auto" role="img" aria-label="Quadratic cost curve chart">
+            <svg viewBox="0 0 360 200" style={{ width: '100%', height: 'auto', display: 'block' }} role="img" aria-label="Quadratic cost curve chart">
               <line x1="40" y1="170" x2="340" y2="170" stroke="#233050" strokeWidth="1.5" />
               <line x1="40" y1="20" x2="40" y2="170" stroke="#233050" strokeWidth="1.5" />
               <path

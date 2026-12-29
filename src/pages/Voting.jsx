@@ -7,6 +7,12 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { proposalService } from '../services/proposalService';
 import { votingService } from '../services/votingService';
+import {
+  calculateRemainingCredits,
+  calculateVoteCost,
+  calculateVotingSummary,
+  validateVoteAllocation,
+} from '../algorithms/quadraticVoting';
 
 export default function Voting() {
   const [searchParams] = useSearchParams();
@@ -49,22 +55,25 @@ export default function Voting() {
   const proposal = activeProposals.find((p) => p.id === selectedId) || activeProposals[0];
   const availableCredits = Math.max(0, credits.total_credits - credits.used_credits);
 
-  const previewCost = useMemo(() => {
-    return Object.values(allocations).reduce((sum, v) => sum + v * v, 0);
-  }, [allocations]);
-
-  const remainingPreview = availableCredits - previewCost;
+  const summary = useMemo(() => calculateVotingSummary(allocations), [allocations]);
+  const previewCost = summary.totalCost;
+  const remainingPreview = calculateRemainingCredits(availableCredits, previewCost);
+  const allocationCheck = useMemo(
+    () => validateVoteAllocation(allocations, availableCredits),
+    [allocations, availableCredits]
+  );
 
   const updateVotes = (optionId, delta) => {
     setAllocations((prev) => {
       const current = prev[optionId] || 0;
       const next = Math.max(0, Math.min(10, current + delta));
-      const nextCost = previewCost - current * current + next * next;
-      if (nextCost > availableCredits) {
-        addToast('Insufficient voting credits for that allocation.', 'warning');
+      const candidate = { ...prev, [optionId]: next };
+      const check = validateVoteAllocation(candidate, availableCredits);
+      if (!check.valid) {
+        addToast(check.error, 'warning');
         return prev;
       }
-      return { ...prev, [optionId]: next };
+      return candidate;
     });
   };
 
@@ -134,14 +143,15 @@ export default function Voting() {
 
                   {(proposal.proposal_options || []).map((opt) => {
                     const votes = allocations[opt.id] || 0;
-                    const cost = votes * votes;
+                    const cost = calculateVoteCost(votes);
+                    const nextCostDelta = calculateVoteCost(votes + 1) - cost;
                     return (
                       <Card key={opt.id}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-4)', flexWrap: 'wrap' }}>
                           <div>
                             <h3 style={{ fontSize: 'var(--text-base)', fontWeight: 600 }}>{opt.option_text}</h3>
                             <div className="mono tabular" style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                              {votes} votes → {cost} credits ({votes}²)
+                              {votes}² = {cost} credits
                             </div>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
@@ -160,7 +170,7 @@ export default function Voting() {
                               variant="secondary"
                               size="sm"
                               onClick={() => updateVotes(opt.id, 1)}
-                              disabled={remainingPreview < (votes + 1) * (votes + 1) - cost}
+                              disabled={remainingPreview < nextCostDelta}
                             >
                               +
                             </Button>
@@ -200,6 +210,12 @@ export default function Voting() {
                           style={{ width: `${availableCredits > 0 ? Math.min(100, (previewCost / availableCredits) * 100) : 0}%` }}
                         />
                       </div>
+
+                      {!allocationCheck.valid && (
+                        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-danger)' }}>
+                          {allocationCheck.error}
+                        </div>
+                      )}
 
                       <Button style={{ width: '100%', marginTop: 'var(--space-4)' }} disabled>
                         Submit Ballot (Connected in Prompt 4)
